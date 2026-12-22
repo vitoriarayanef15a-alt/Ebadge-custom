@@ -41,7 +41,7 @@
   <button id="btnConectar">Conectar ao Broche</button>
   <div id="log">Aguardando clique...</div>
 
- <script>
+<script>
     const logDiv = document.getElementById('log');
     
     function mostrarLog(texto) {
@@ -53,37 +53,28 @@
 
       try {
         const device = await navigator.bluetooth.requestDevice({
-          filters: [{ namePrefix: 'BG' }], // Filtra direto pelo seu broche
-          optionalServices: [
-            '0000ae30-0000-1000-8000-00805f9b34fb', // Serviço principal JieLi (BG02)
-            '0000ae00-0000-1000-8000-00805f9b34fb',
-            '6e400001-b5a3-f393-e0a9-e50e24dcca9e', // Nordic UART
-            '0000fff0-0000-1000-8000-00805f9b34fb',
-            '0000fee9-0000-1000-8000-00805f9b34fb'
-          ]
+          filters: [{ namePrefix: 'BG' }],
+          optionalServices: ['0000ae00-0000-1000-8000-00805f9b34fb']
         });
 
-        // Avisa na tela se o broche desconectar sozinho
-        device.addEventListener('gattserverdisconnected', () => {
-          mostrarLog('⚠️ O BG02 desconectou!');
-        });
-
-        mostrarLog('✅ Encontrado: ' + device.name);
+        mostrarLog('✅ Conectando ao ' + device.name + '...');
         const server = await device.gatt.connect();
-        mostrarLog('🎉 CONECTADO! Lendo serviços...');
-
-        // Pausa rápida de 300ms para o chip estabilizar antes de ler
-        await new Promise(resolve => setTimeout(resolve, 300));
-
-        const services = await server.getPrimaryServices();
-        mostrarLog(`Serviços encontrados (${services.length}):`);
         
-        for (const service of services) {
-          mostrarLog('📌 Serviço: ' + service.uuid);
-          const chars = await service.getCharacteristics();
-          for (const c of chars) {
-            mostrarLog('   └─ Char: ' + c.uuid + ' (Write: ' + c.properties.write + ' / WriteNoResp: ' + c.properties.writeWithoutResponse + ')');
-          }
+        // Entra direto no serviço que você descobriu
+        const service = await server.getPrimaryService('0000ae00-0000-1000-8000-00805f9b34fb');
+        const characteristics = await service.getCharacteristics();
+
+        mostrarLog(`🎉 Canais encontrados (${characteristics.length}):`);
+
+        for (const char of characteristics) {
+          const props = [];
+          if (char.properties.read) props.push('Read');
+          if (char.properties.write) props.push('Write');
+          if (char.properties.writeWithoutResponse) props.push('WriteNoResp');
+          if (char.properties.notify) props.push('Notify');
+
+          mostrarLog(`📌 UUID: ${char.uuid}`);
+          mostrarLog(`   Permissões: [ ${props.join(', ')} ]`);
         }
 
       } catch (erro) {
