@@ -3,82 +3,76 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Teste Bluetooth E-Badge</title>
+  <title>Teste Protocolo BG02</title>
   <style>
-    body {
-      font-family: sans-serif;
-      background-color: #121212;
-      color: #ffffff;
-      padding: 20px;
-      text-align: center;
-    }
-    button {
-      background-color: #4CAF50;
-      color: white;
-      border: none;
-      padding: 15px 30px;
-      font-size: 18px;
-      border-radius: 8px;
-      cursor: pointer;
-      margin-bottom: 20px;
-    }
-    #log {
-      background-color: #1e1e1e;
-      border: 1px solid #333;
-      padding: 15px;
-      border-radius: 8px;
-      text-align: left;
-      font-family: monospace;
-      font-size: 13px;
-      white-space: pre-wrap;
-      min-height: 200px;
-    }
+    body { font-family: sans-serif; background: #121212; color: #fff; padding: 20px; text-align: center; }
+    button { background: #4CAF50; color: white; border: none; padding: 15px 25px; font-size: 16px; border-radius: 8px; margin: 5px; cursor: pointer; }
+    button:disabled { background: #555; }
+    #log { background: #1e1e1e; border: 1px solid #333; padding: 15px; border-radius: 8px; text-align: left; font-family: monospace; font-size: 13px; white-space: pre-wrap; min-height: 220px; margin-top: 15px; }
   </style>
 </head>
 <body>
 
-  <h2>Teste de Conexão</h2>
-  <button id="btnConectar">Conectar ao Broche</button>
-  <div id="log">Aguardando clique...</div>
+  <h2>Passo 3: Teste de Comando</h2>
+  <button id="btnConectar">1. Conectar e Ouvir</button>
+  <button id="btnPing" disabled>2. Mandar "Oi" pro Broche</button>
+  <div id="log">Aguardando...</div>
 
-<script>
+  <script>
     const logDiv = document.getElementById('log');
-    
+    const btnPing = document.getElementById('btnPing');
+    let canalWrite = null;
+
     function mostrarLog(texto) {
       logDiv.textContent += '\n' + texto;
     }
 
+    // Função auxiliar para mostrar os bytes recebidos em formato bonito (Hexadecimal)
+    function bytesParaHex(buffer) {
+      return Array.from(new Uint8Array(buffer))
+        .map(b => b.toString(16).padStart(2, '0').toUpperCase())
+        .join(' ');
+    }
+
     document.getElementById('btnConectar').addEventListener('click', async () => {
       logDiv.textContent = 'Buscando BG02...';
-
       try {
         const device = await navigator.bluetooth.requestDevice({
           filters: [{ namePrefix: 'BG' }],
           optionalServices: ['0000ae00-0000-1000-8000-00805f9b34fb']
         });
 
-        mostrarLog('✅ Conectando ao ' + device.name + '...');
         const server = await device.gatt.connect();
-        
-        // Entra direto no serviço que você descobriu
         const service = await server.getPrimaryService('0000ae00-0000-1000-8000-00805f9b34fb');
-        const characteristics = await service.getCharacteristics();
+        
+        // Pega os dois canais que você descobriu
+        canalWrite = await service.getCharacteristic('0000ae01-0000-1000-8000-00805f9b34fb');
+        const canalNotify = await service.getCharacteristic('0000ae02-0000-1000-8000-00805f9b34fb');
 
-        mostrarLog(`🎉 Canais encontrados (${characteristics.length}):`);
+        // Liga o "ouvido" para escutar as respostas do broche
+        await canalNotify.startNotifications();
+        canalNotify.addEventListener('characteristicvaluechanged', (event) => {
+          const respostaHex = bytesParaHex(event.target.value.buffer);
+          mostrarLog('📩 BROCHE RESPONDEU: ' + respostaHex);
+        });
 
-        for (const char of characteristics) {
-          const props = [];
-          if (char.properties.read) props.push('Read');
-          if (char.properties.write) props.push('Write');
-          if (char.properties.writeWithoutResponse) props.push('WriteNoResp');
-          if (char.properties.notify) props.push('Notify');
-
-          mostrarLog(`📌 UUID: ${char.uuid}`);
-          mostrarLog(`   Permissões: [ ${props.join(', ')} ]`);
-        }
+        mostrarLog('✅ Conectado e ouvindo o canal ae02!');
+        btnPing.disabled = false;
 
       } catch (erro) {
         mostrarLog('❌ Erro: ' + erro.message);
+      }
+    });
+
+    btnPing.addEventListener('click', async () => {
+      if (!canalWrite) return;
+      try {
+        // Pacote padrão JieLi RCSP (pedindo informações do aparelho)
+        const pacoteOi = new Uint8Array([0xFE, 0xDC, 0xBA, 0xC0, 0x07, 0x00, 0x05, 0x01, 0xFF, 0xFF, 0xFF, 0xFF, 0xEF]);
+        mostrarLog('📤 Enviando pacote: ' + bytesParaHex(pacoteOi));
+        await canalWrite.writeValueWithoutResponse(pacoteOi);
+      } catch (erro) {
+        mostrarLog('❌ Erro ao enviar: ' + erro.message);
       }
     });
   </script>
