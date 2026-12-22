@@ -1,0 +1,1073 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>E-Badge Studio ✦</title>
+  <style>
+    :root {
+      --bg-cream: #FFF1E6;
+      --top-yellow: #FDE0A6;
+      --brown: #4E2708;
+      --sky-blue: #9AD9F5;
+      --card-bg: #FFF9F2;
+      --accent: #F4A261;
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+    }
+
+    body {
+      margin: 0;
+      padding: 0;
+      background-color: var(--bg-cream);
+      color: var(--brown);
+      font-family: 'Comic Sans MS', 'Chalkboard SE', 'Segoe UI', rounded, sans-serif;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      min-height: 100vh;
+      overflow-x: hidden;
+    }
+
+    /* BARRA TOPO CHANFRADA (ESTILO DESENHO) */
+    .top-bar-wrap {
+      width: 100%;
+      max-width: 440px;
+      padding: 0 10px;
+      filter: drop-shadow(0 3px 0 var(--brown));
+    }
+
+    .top-bar {
+      background-color: var(--top-yellow);
+      border-bottom: 3.5px solid var(--brown);
+      border-left: 3.5px solid var(--brown);
+      border-right: 3.5px solid var(--brown);
+      clip-path: polygon(0 0, 100% 0, 100% 68%, 92% 100%, 8% 100%, 0 68%);
+      padding: 12px 24px 16px 24px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      position: relative;
+    }
+
+    .status-group {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-weight: 800;
+      font-size: 16px;
+    }
+
+    .mem-box {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-start;
+      line-height: 1.1;
+    }
+
+    .mem-sub {
+      font-size: 10px;
+      font-weight: 800;
+      opacity: 0.85;
+      letter-spacing: 0.3px;
+    }
+
+    .star-btn {
+      background: none;
+      border: none;
+      cursor: pointer;
+      padding: 2px;
+      transition: transform 0.2s;
+    }
+    .star-btn:active { transform: scale(0.85) rotate(15deg); }
+
+    /* PILULA NOME DISPOSITIVO + WIFI */
+    .device-row {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 12px;
+      margin-top: 14px;
+      width: 100%;
+      max-width: 400px;
+      padding: 0 16px;
+    }
+
+    .device-pill {
+      border: 3px solid var(--brown);
+      background: var(--card-bg);
+      border-radius: 999px;
+      padding: 8px 22px;
+      font-weight: 900;
+      font-size: 15px;
+      letter-spacing: 0.5px;
+      text-transform: uppercase;
+      box-shadow: 0 3px 0 var(--brown);
+      cursor: pointer;
+      max-width: 240px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .wifi-btn {
+      background: none;
+      border: none;
+      cursor: pointer;
+      padding: 4px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transition: transform 0.15s;
+    }
+    .wifi-btn:active { transform: scale(0.9); }
+
+    /* CÍRCULO CENTRAL (PRÉVIA DO BROCHE) */
+    .stage-area {
+      margin: 18px 0 12px 0;
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+    }
+
+    .badge-ring {
+      width: 248px;
+      height: 248px;
+      border-radius: 50%;
+      border: 11px solid var(--brown);
+      background-color: var(--sky-blue);
+      box-shadow: 0 6px 0 rgba(78, 39, 8, 0.25);
+      overflow: hidden;
+      position: relative;
+      touch-action: none;
+      cursor: grab;
+    }
+
+    .badge-ring:active { cursor: grabbing; }
+
+    canvas#previewCanvas {
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+
+    .empty-hint {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      pointer-events: none;
+      text-align: center;
+      padding: 20px;
+      color: var(--brown);
+      font-weight: 800;
+      font-size: 14px;
+    }
+
+    .kaomoji-tag {
+      font-size: 20px;
+      margin-bottom: 6px;
+    }
+
+    /* INFO DE TAMANHO DA FOTO */
+    .size-badge {
+      background: var(--top-yellow);
+      border: 2.5px solid var(--brown);
+      border-radius: 999px;
+      padding: 4px 14px;
+      font-size: 12px;
+      font-weight: 800;
+      margin-top: 10px;
+      box-shadow: 0 2px 0 var(--brown);
+    }
+
+    /* PAINEL DE CONTROLES INFERIOR (ESTILO KAOMOJI CHINÊS) */
+    .dock {
+      width: 100%;
+      max-width: 440px;
+      padding: 8px 14px 24px 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .tabs {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 6px;
+    }
+
+    .tab-btn {
+      background: var(--card-bg);
+      border: 2.5px solid var(--brown);
+      border-radius: 12px;
+      padding: 8px 4px;
+      font-family: inherit;
+      font-weight: 800;
+      font-size: 11px;
+      color: var(--brown);
+      cursor: pointer;
+      box-shadow: 0 2.5px 0 var(--brown);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 2px;
+    }
+
+    .tab-btn.active {
+      background: var(--top-yellow);
+      transform: translateY(1.5px);
+      box-shadow: 0 1px 0 var(--brown);
+    }
+
+    .tab-kao { font-size: 13px; }
+
+    .panel-box {
+      background: var(--card-bg);
+      border: 3px solid var(--brown);
+      border-radius: 16px;
+      padding: 12px 14px;
+      box-shadow: 0 3.5px 0 var(--brown);
+      display: none;
+    }
+    .panel-box.active { display: block; }
+
+    .control-row {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      margin-bottom: 10px;
+    }
+    .control-row:last-child { margin-bottom: 0; }
+
+    .control-label {
+      display: flex;
+      justify-content: space-between;
+      font-size: 12px;
+      font-weight: 800;
+    }
+
+    input[type="range"] {
+      width: 100%;
+      accent-color: var(--brown);
+      height: 6px;
+    }
+
+    .chip-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 8px;
+    }
+
+    .chip-btn {
+      background: var(--bg-cream);
+      border: 2px solid var(--brown);
+      border-radius: 10px;
+      padding: 8px;
+      font-family: inherit;
+      font-weight: 800;
+      font-size: 12px;
+      color: var(--brown);
+      cursor: pointer;
+    }
+    .chip-btn.active {
+      background: var(--top-yellow);
+      box-shadow: inset 0 0 0 1.5px var(--brown);
+    }
+
+    .color-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+      margin-top: 6px;
+    }
+
+    .swatch {
+      width: 28px;
+      height: 28px;
+      border-radius: 50%;
+      border: 2.5px solid var(--brown);
+      cursor: pointer;
+    }
+
+    .action-row {
+      display: grid;
+      grid-template-columns: 1fr 1.4fr;
+      gap: 10px;
+      margin-top: 4px;
+    }
+
+    .btn-main {
+      border: 3px solid var(--brown);
+      border-radius: 14px;
+      padding: 13px 10px;
+      font-family: inherit;
+      font-weight: 900;
+      font-size: 14px;
+      color: var(--brown);
+      cursor: pointer;
+      box-shadow: 0 3.5px 0 var(--brown);
+      background: var(--card-bg);
+    }
+    .btn-main:active {
+      transform: translateY(2px);
+      box-shadow: 0 1.5px 0 var(--brown);
+    }
+    .btn-send {
+      background: var(--top-yellow);
+    }
+    .btn-send:disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
+    }
+
+    /* MODAL SIMPLES PARA MENSAGENS / STATUS */
+    #toast {
+      position: fixed;
+      bottom: 16px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: var(--brown);
+      color: var(--bg-cream);
+      padding: 8px 16px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 800;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.25s;
+      z-index: 99;
+      white-space: nowrap;
+    }
+    #toast.show { opacity: 1; }
+    input[type="file"] { display: none; }
+  </style>
+</head>
+<body>
+
+  <!-- BARRA SUPERIOR CHANFRADA -->
+  <div class="top-bar-wrap">
+    <div class="top-bar">
+      <!-- Bateria -->
+      <div class="status-group">
+        <svg width="22" height="28" viewBox="0 0 24 30" fill="none">
+          <rect x="8" y="1" width="8" height="3" rx="1" stroke="#4E2708" stroke-width="2.5"/>
+          <rect x="4" y="4" width="16" height="23" rx="3" stroke="#4E2708" stroke-width="2.8" fill="#FFF9F2"/>
+          <rect id="batFillRect" x="7" y="14" width="10" height="10" rx="1" fill="#4E2708"/>
+        </svg>
+        <span id="txtBateria">--%</span>
+      </div>
+
+      <!-- Estrela Central -->
+      <button class="star-btn" id="btnStar" title="Centralizar Foto">
+        <svg width="34" height="34" viewBox="0 0 36 36" fill="none">
+          <path d="M18 3L22.4 12.2L32.5 13.5L25.1 20.5L27 30.5L18 25.6L9 30.5L10.9 20.5L3.5 13.5L13.6 12.2L18 3Z"
+                fill="#FDE0A6" stroke="#4E2708" stroke-width="2.6" stroke-linejoin="round"/>
+          <path d="M14 16L22 20M16 12L19 24" stroke="#4E2708" stroke-width="1.5" stroke-linecap="round"/>
+        </svg>
+      </button>
+
+      <!-- Memória + Média de Fotos -->
+      <div class="status-group">
+        <svg width="24" height="22" viewBox="0 0 26 22" fill="none">
+          <path d="M2 5C2 3.89543 2.89543 3 4 3H9.5L11.5 5.5H22C23.1046 5.5 24 6.39543 24 7.5V17C24 18.1046 23.1046 19 22 19H4C2.89543 19 2 18.1046 2 17V5Z"
+                fill="#FFF9F2" stroke="#4E2708" stroke-width="2.6" stroke-linejoin="round"/>
+        </svg>
+        <div class="mem-box">
+          <span id="txtMemoria">400,0 KB</span>
+          <span class="mem-sub" id="txtMediaFotos">MÉDIA ~26 FOTOS</span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- NOME DO DISPOSITIVO + SINAL BLUETOOTH -->
+  <div class="device-row">
+    <div class="device-pill" id="btnDevicePill">TOQUE P/ CONECTAR</div>
+    <button class="wifi-btn" id="btnWifi" title="Conectar Bluetooth">
+      <svg id="svgWifi" width="32" height="28" viewBox="0 0 32 28" fill="none">
+        <path d="M4 11C10.5 5 21.5 5 28 11" stroke="#4E2708" stroke-width="3" stroke-linecap="round"/>
+        <path d="M8.5 16C12.8 12 19.2 12 23.5 16" stroke="#4E2708" stroke-width="3" stroke-linecap="round"/>
+        <path d="M13 20.5C14.8 18.8 17.2 18.8 19 20.5" stroke="#4E2708" stroke-width="3" stroke-linecap="round"/>
+        <circle cx="16" cy="24.5" r="2.2" fill="#4E2708"/>
+      </svg>
+    </button>
+  </div>
+
+  <!-- CÍRCULO DE PRÉVIA INTERATIVO -->
+  <div class="stage-area">
+    <div class="badge-ring" id="badgeRing">
+      <canvas id="previewCanvas" width="240" height="240"></canvas>
+      <div class="empty-hint" id="emptyHint">
+        <div class="kaomoji-tag">( ◕ ‿ ◕ )</div>
+        <div>Toque para escolher<br>uma foto da galeria</div>
+      </div>
+    </div>
+    <div class="size-badge" id="txtTamanhoFoto">Nenhuma imagem • 240×240px</div>
+  </div>
+
+  <!-- PAINEL DE FERRAMENTAS -->
+  <div class="dock">
+    <div class="tabs">
+      <button class="tab-btn active" data-tab="ajuste">
+        <span class="tab-kao">(・∀・)</span>
+        <span>Ajustar</span>
+      </button>
+      <button class="tab-btn" data-tab="filtro">
+        <span class="tab-kao">(✨▽✨)</span>
+        <span>Filtros</span>
+      </button>
+      <button class="tab-btn" data-tab="borda">
+        <span class="tab-kao">(◉‿◉)</span>
+        <span>Borda</span>
+      </button>
+      <button class="tab-btn" data-tab="qualidade">
+        <span class="tab-kao">(⚡ω⚡)</span>
+        <span>Peso KB</span>
+      </button>
+    </div>
+
+    <!-- ABA 1: AJUSTAR (ZOOM / ROTAÇÃO) -->
+    <div class="panel-box active" id="tab-ajuste">
+      <div class="control-row">
+        <div class="control-label"><span>Zoom</span><span id="lblZoom">100%</span></div>
+        <input type="range" id="rngZoom" min="0.5" max="3" step="0.05" value="1">
+      </div>
+      <div class="control-row">
+        <div class="control-label"><span>Girar</span><span id="lblRot">0°</span></div>
+        <input type="range" id="rngRot" min="-180" max="180" step="1" value="0">
+      </div>
+      <div style="font-size: 11px; text-align: center; opacity: 0.75; margin-top: 4px;">
+        Dica: arraste a foto com o dedo direto no círculo!
+      </div>
+    </div>
+
+    <!-- ABA 2: FILTROS -->
+    <div class="panel-box" id="tab-filtro">
+      <div class="chip-grid">
+        <button class="chip-btn active" data-filter="none">Normal (◕‿◕)</button>
+        <button class="chip-btn" data-filter="vivid">Vibrante ✦</button>
+        <button class="chip-btn" data-filter="anime">Nitidez Anime ◈</button>
+        <button class="chip-btn" data-filter="bw">Preto & Branco ◐</button>
+        <button class="chip-btn" data-filter="retro">Quente Retrô ☀</button>
+        <button class="chip-btn" data-filter="invert">Negativo ◑</button>
+      </div>
+    </div>
+
+    <!-- ABA 3: BORDA CUSTOMIZÁVEL -->
+    <div class="panel-box" id="tab-borda">
+      <div class="control-row">
+        <div class="control-label"><span>Grossura da Borda</span><span id="lblBorderW">0 px</span></div>
+        <input type="range" id="rngBorderW" min="0" max="32" step="1" value="0">
+      </div>
+      <div class="color-row">
+        <div class="swatch" style="background:#FFFFFF" data-color="#FFFFFF"></div>
+        <div class="swatch" style="background:#FDE0A6" data-color="#FDE0A6"></div>
+        <div class="swatch" style="background:#FFADAD" data-color="#FFADAD"></div>
+        <div class="swatch" style="background:#9AD9F5" data-color="#9AD9F5"></div>
+        <div class="swatch" style="background:#BDB2FF" data-color="#BDB2FF"></div>
+        <div class="swatch" style="background:#4E2708" data-color="#4E2708"></div>
+        <input type="color" id="inpBorderColor" value="#FFFFFF" style="width:30px;height:28px;border:none;background:none;">
+        <label for="inpBorderTex" class="chip-btn" style="padding:5px 10px;margin-left:auto;">+ Textura</label>
+        <input type="file" id="inpBorderTex" accept="image/*">
+      </div>
+    </div>
+
+    <!-- ABA 4: OTIMIZAÇÃO / PESO KB -->
+    <div class="panel-box" id="tab-qualidade">
+      <div class="control-row">
+        <div class="control-label"><span>Qualidade JPEG</span><span id="lblQual">85%</span></div>
+        <input type="range" id="rngQual" min="25" max="100" step="5" value="85">
+      </div>
+      <div class="control-row">
+        <label style="display:flex;align-items:center;gap:8px;font-size:12px;font-weight:800;cursor:pointer;">
+          <input type="checkbox" id="chkSharpen" checked>
+          Redimensionamento suave + Nitidez extra
+        </label>
+      </div>
+    </div>
+
+    <!-- BOTÕES PRINCIPAIS -->
+    <div class="action-row">
+      <label for="inpPhoto" class="btn-main" style="text-align:center;">Escolher Foto</label>
+      <input type="file" id="inpPhoto" accept="image/*">
+      <button class="btn-main btn-send" id="btnEnviar" disabled>Enviar (ﾉ◕ヮ◕)ﾉ</button>
+    </div>
+  </div>
+
+  <div id="toast">Mensagem</div>
+
+  <script>
+    // --- PROTOCOLO BG02 ---
+    const BLE_UUID = {
+      SERVICE: '7e400001-b5a3-f393-e0a9-e50e24dcca9d',
+      TX: '7e400002-b5a3-f393-e0a9-e50e24dcca9d',
+      RX: '7e400003-b5a3-f393-e0a9-e50e24dcca9d',
+      AUX_RX: '7e400004-b5a3-f393-e0a9-e50e24dcca9d',
+      BATTERY_SVC: 'battery_service',
+      BATTERY_CHAR: 'battery_level'
+    };
+
+    const PROTO = {
+      HEAD_CMD: 0xCD, HEAD_ACK: 0xDC,
+      CLS_SYS: 0x12, CLS_INFO: 0x1A, CLS_STREAM: 0x1F, CLS_STORAGE: 0x20
+    };
+    const BLE_MTU = 487;
+
+    let ble = {
+      device: null, txChar: null, rxChar: null,
+      txChain: Promise.resolve(), cmdChain: Promise.resolve(), pending: new Map()
+    };
+
+    let badge = { width: 240, height: 240, maxChunk: 240, freeBytes: 409600 };
+
+    // Estado do Editor
+    let editor = {
+      img: null,
+      texImg: null,
+      scale: 1,
+      baseScale: 1,
+      panX: 0,
+      panY: 0,
+      rot: 0,
+      filter: 'none',
+      borderW: 0,
+      borderColor: '#FFFFFF',
+      quality: 0.85,
+      sharpen: true,
+      blob: null
+    };
+
+    const canvas = document.getElementById('previewCanvas');
+    const ctx = canvas.getContext('2d');
+
+    function showToast(msg) {
+      const t = document.getElementById('toast');
+      t.textContent = msg;
+      t.classList.add('show');
+      clearTimeout(t._timer);
+      t._timer = setTimeout(() => t.classList.remove('show'), 2800);
+    }
+
+    // --- ATUALIZAR MÉDIA DE FOTOS NA BARRA TOPO ---
+    function updateStorageUI(freeBytes) {
+      badge.freeBytes = freeBytes;
+      const kb = freeBytes / 1024;
+      document.getElementById('txtMemoria').textContent = kb.toFixed(1).replace('.', ',') + ' KB';
+      const avgSize = editor.blob ? Math.max(4096, editor.blob.size) : 15360; // ~15KB padrão
+      const estPhotos = Math.max(0, Math.floor(freeBytes / avgSize));
+      document.getElementById('txtMediaFotos').textContent = `MÉDIA ${estPhotos} FOTOS`;
+    }
+
+    // --- REDIMENSIONAMENTO DE ALTA QUALIDADE (STEP-DOWN) ---
+    function createHighQualitySource(img, targetW, targetH) {
+      let curW = img.width;
+      let curH = img.height;
+      if (curW <= targetW * 2 && curH <= targetH * 2) return img;
+
+      let stepCanvas = document.createElement('canvas');
+      let stepCtx = stepCanvas.getContext('2d');
+      stepCanvas.width = curW;
+      stepCanvas.height = curH;
+      stepCtx.drawImage(img, 0, 0);
+
+      while (curW * 0.5 > targetW && curH * 0.5 > targetH) {
+        const nextW = Math.floor(curW * 0.5);
+        const nextH = Math.floor(curH * 0.5);
+        const tmp = document.createElement('canvas');
+        tmp.width = nextW;
+        tmp.height = nextH;
+        const tCtx = tmp.getContext('2d');
+        tCtx.imageSmoothingEnabled = true;
+        tCtx.imageSmoothingQuality = 'high';
+        tCtx.drawImage(stepCanvas, 0, 0, curW, curH, 0, 0, nextW, nextH);
+        stepCanvas = tmp;
+        curW = nextW;
+        curH = nextH;
+      }
+      return stepCanvas;
+    }
+
+    // --- FILTRO DE NITIDEZ LEVE (SHARPEN) ---
+    function applySharpen(context, w, h, amount = 0.25) {
+      const imgData = context.getImageData(0, 0, w, h);
+      const d = imgData.data;
+      const copy = new Uint8ClampedArray(d);
+      const k = amount;
+      for (let y = 1; y < h - 1; y++) {
+        for (let x = 1; x < w - 1; x++) {
+          const idx = (y * w + x) * 4;
+          for (let c = 0; c < 3; c++) {
+            const center = copy[idx + c] * (1 + 4 * k);
+            const neighbors = (
+              copy[idx - 4 + c] + copy[idx + 4 + c] +
+              copy[idx - w * 4 + c] + copy[idx + w * 4 + c]
+            ) * k;
+            d[idx + c] = center - neighbors;
+          }
+        }
+      }
+      context.putImageData(imgData, 0, 0);
+    }
+
+    // --- RENDERIZAR PRÉVIA E GERAR JPEG ---
+    let renderTimer = null;
+    function renderCanvas() {
+      const w = badge.width;
+      const h = badge.height;
+      canvas.width = w;
+      canvas.height = h;
+
+      ctx.fillStyle = '#000000';
+      ctx.fillRect(0, 0, w, h);
+
+      if (!editor.img) return;
+
+      ctx.save();
+      ctx.beginPath();
+      ctx.arc(w / 2, h / 2, w / 2, 0, Math.PI * 2);
+      ctx.clip();
+
+      // Filtros CSS no Canvas
+      const filterMap = {
+        none: 'none',
+        vivid: 'saturate(1.45) contrast(1.1)',
+        anime: 'saturate(1.25) contrast(1.18)',
+        bw: 'grayscale(1) contrast(1.15)',
+        retro: 'sepia(0.35) contrast(1.08) brightness(1.04)',
+        invert: 'invert(1)'
+      };
+      ctx.filter = filterMap[editor.filter] || 'none';
+      ctx.imageSmoothingEnabled = true;
+      ctx.imageSmoothingQuality = 'high';
+
+      ctx.translate(w / 2 + editor.panX, h / 2 + editor.panY);
+      ctx.rotate((editor.rot * Math.PI) / 180);
+
+      const finalScale = editor.baseScale * editor.scale;
+      const dw = editor.img.width * finalScale;
+      const dh = editor.img.height * finalScale;
+
+      const src = editor.sharpen ? createHighQualitySource(editor.img, dw, dh) : editor.img;
+      ctx.drawImage(src, -dw / 2, -dh / 2, dw, dh);
+      ctx.restore();
+
+      if (editor.sharpen || editor.filter === 'anime') {
+        applySharpen(ctx, w, h, editor.filter === 'anime' ? 0.35 : 0.18);
+      }
+
+      // Desenhar Borda Customizável
+      if (editor.borderW > 0) {
+        ctx.save();
+        ctx.beginPath();
+        ctx.arc(w / 2, h / 2, w / 2 - editor.borderW / 2, 0, Math.PI * 2);
+        ctx.lineWidth = editor.borderW;
+
+        if (editor.texImg) {
+          const patCanvas = document.createElement('canvas');
+          patCanvas.width = w;
+          patCanvas.height = h;
+          const pCtx = patCanvas.getContext('2d');
+          const pScale = Math.max(w / editor.texImg.width, h / editor.texImg.height);
+          pCtx.drawImage(editor.texImg, 0, 0, editor.texImg.width * pScale, editor.texImg.height * pScale);
+          ctx.strokeStyle = ctx.createPattern(patCanvas, 'no-repeat');
+        } else {
+          ctx.strokeStyle = editor.borderColor;
+        }
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      clearTimeout(renderTimer);
+      renderTimer = setTimeout(() => {
+        canvas.toBlob((blob) => {
+          editor.blob = blob;
+          const kb = (blob.size / 1024).toFixed(1).replace('.', ',');
+          const ok = blob.size <= 40959;
+          document.getElementById('txtTamanhoFoto').textContent =
+            `${w}×${h}px • ${kb} KB ${ok ? '✓' : '⚠️ (Max 40KB)'}`;
+          updateStorageUI(badge.freeBytes);
+          document.getElementById('btnEnviar').disabled = !(ble.txChar && ok);
+        }, 'image/jpeg', editor.quality);
+      }, 60);
+    }
+
+    // --- CARREGAR FOTO ---
+    document.getElementById('inpPhoto').addEventListener('change', (e) => {
+      const file = e.target.files[0];
+      if (!file) return;
+      const img = new Image();
+      img.onload = () => {
+        editor.img = img;
+        editor.baseScale = Math.max(badge.width / img.width, badge.height / img.height);
+        editor.scale = 1;
+        editor.panX = 0;
+        editor.panY = 0;
+        editor.rot = 0;
+        document.getElementById('rngZoom').value = 1;
+        document.getElementById('lblZoom').textContent = '100%';
+        document.getElementById('rngRot').value = 0;
+        document.getElementById('lblRot').textContent = '0°';
+        document.getElementById('emptyHint').style.display = 'none';
+        renderCanvas();
+      };
+      img.src = URL.createObjectURL(file);
+    });
+
+    // --- GESTOS DE ARRASTAR NO CÍRCULO ---
+    const ring = document.getElementById('badgeRing');
+    let dragging = false, startX = 0, startY = 0;
+
+    ring.addEventListener('pointerdown', (e) => {
+      if (!editor.img) {
+        document.getElementById('inpPhoto').click();
+        return;
+      }
+      dragging = true;
+      startX = e.clientX - editor.panX;
+      startY = e.clientY - editor.panY;
+      ring.setPointerCapture(e.pointerId);
+    });
+
+    ring.addEventListener('pointermove', (e) => {
+      if (!dragging) return;
+      editor.panX = e.clientX - startX;
+      editor.panY = e.clientY - startY;
+      renderCanvas();
+    });
+
+    ring.addEventListener('pointerup', () => { dragging = false; });
+
+    // Estrela centraliza a foto
+    document.getElementById('btnStar').addEventListener('click', () => {
+      if (!editor.img) { showToast('Escolha uma foto primeiro (◕‿◕)'); return; }
+      editor.panX = 0; editor.panY = 0; editor.scale = 1; editor.rot = 0;
+      document.getElementById('rngZoom').value = 1;
+      document.getElementById('lblZoom').textContent = '100%';
+      document.getElementById('rngRot').value = 0;
+      document.getElementById('lblRot').textContent = '0°';
+      renderCanvas();
+      showToast('Foto centralizada ✦');
+    });
+
+    // --- ABAS E CONTROLES ---
+    document.querySelectorAll('.tab-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+        document.querySelectorAll('.panel-box').forEach(p => p.classList.remove('active'));
+        btn.classList.add('active');
+        document.getElementById('tab-' + btn.dataset.tab).classList.add('active');
+      });
+    });
+
+    document.getElementById('rngZoom').addEventListener('input', (e) => {
+      editor.scale = parseFloat(e.target.value);
+      document.getElementById('lblZoom').textContent = Math.round(editor.scale * 100) + '%';
+      renderCanvas();
+    });
+
+    document.getElementById('rngRot').addEventListener('input', (e) => {
+      editor.rot = parseInt(e.target.value, 10);
+      document.getElementById('lblRot').textContent = editor.rot + '°';
+      renderCanvas();
+    });
+
+    document.querySelectorAll('[data-filter]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('[data-filter]').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        editor.filter = btn.dataset.filter;
+        renderCanvas();
+      });
+    });
+
+    document.getElementById('rngBorderW').addEventListener('input', (e) => {
+      editor.borderW = parseInt(e.target.value, 10);
+      document.getElementById('lblBorderW').textContent = editor.borderW + ' px';
+      renderCanvas();
+    });
+
+    document.querySelectorAll('.swatch').forEach(sw => {
+      sw.addEventListener('click', () => {
+        editor.texImg = null;
+        editor.borderColor = sw.dataset.color;
+        if (editor.borderW === 0) {
+          editor.borderW = 10;
+          document.getElementById('rngBorderW').value = 10;
+          document.getElementById('lblBorderW').textContent = '10 px';
+        }
+        renderCanvas();
+      });
+    });
+
+    document.getElementById('inpBorderColor').addEventListener('input', (e) => {
+      editor.texImg = null;
+      editor.borderColor = e.target.value;
+      renderCanvas();
+    });
+
+    document.getElementById('inpBorderTex').addEventListener('change', (e) => {
+      const file = e.target.files[0];
+      if (!file) return;
+      const img = new Image();
+      img.onload = () => {
+        editor.texImg = img;
+        if (editor.borderW === 0) {
+          editor.borderW = 14;
+          document.getElementById('rngBorderW').value = 14;
+          document.getElementById('lblBorderW').textContent = '14 px';
+        }
+        renderCanvas();
+        showToast('Textura aplicada na borda ✦');
+      };
+      img.src = URL.createObjectURL(file);
+    });
+
+    document.getElementById('rngQual').addEventListener('input', (e) => {
+      const q = parseInt(e.target.value, 10);
+      editor.quality = q / 100;
+      document.getElementById('lblQual').textContent = q + '%';
+      renderCanvas();
+    });
+
+    document.getElementById('chkSharpen').addEventListener('change', (e) => {
+      editor.sharpen = e.target.checked;
+      renderCanvas();
+    });
+
+    // --- MOTOR BLUETOOTH BG02 ---
+    const u16be = (val) => [(val >>> 8) & 0xFF, val & 0xFF];
+    const u32be = (val) => [(val >>> 24) & 0xFF, (val >>> 16) & 0xFF, (val >>> 8) & 0xFF, val & 0xFF];
+    const readU16be = (buf, pos = 0) => (buf[pos] << 8) | buf[pos + 1];
+    const readU32be = (buf, pos = 0) => ((buf[pos] << 24) | (buf[pos + 1] << 16) | (buf[pos + 2] << 8) | buf[pos + 3]) >>> 0;
+    const sumBytes = (buf) => { let s = 0; for (let i = 0; i < buf.length; i++) s = (s + buf[i]) >>> 0; return s; };
+
+    const registerWaiter = (key, timeoutMs, errMsg, meta = {}) => {
+      ble.pending.get(key)?.reject(new Error('Cancelado'));
+      let resolveFn, rejectFn;
+      const promise = new Promise((res, rej) => { resolveFn = res; rejectFn = rej; });
+      const clear = () => { clearTimeout(timer); ble.pending.delete(key); };
+      const timer = setTimeout(() => { clear(); rejectFn(new Error(errMsg)); }, timeoutMs);
+      const entry = { ...meta, promise, resolve: (v) => { clear(); resolveFn(v); }, reject: (e) => { clear(); rejectFn(e); }, clear };
+      ble.pending.set(key, entry);
+      return entry;
+    };
+
+    const waitPacketReply = (type, cls, id, timeoutMs) => registerWaiter(`${type}_${cls}_${id}`, timeoutMs, `Timeout`);
+    const buildCommandPacket = (cls, id, payload = []) => new Uint8Array([
+      PROTO.HEAD_CMD, ...u16be(5 + payload.length), cls, 0x01, id, ...u16be(payload.length), ...payload
+    ]);
+
+    const sendRawPacket = (packet) => {
+      const writeChunks = async () => {
+        if (!ble.txChar) throw new Error('Desconectado');
+        for (let pos = 0; pos < packet.length; pos += BLE_MTU) {
+          await ble.txChar.writeValueWithoutResponse(packet.subarray(pos, pos + BLE_MTU));
+        }
+      };
+      const next = ble.txChain.catch(() => {}).then(writeChunks);
+      ble.txChain = next;
+      return next;
+    };
+
+    const enqueueCommand = (fn) => {
+      let resolveFn, rejectFn;
+      const promise = new Promise((res, rej) => { resolveFn = res; rejectFn = rej; });
+      ble.cmdChain = ble.cmdChain.catch(() => {}).then(async () => {
+        try { resolveFn(await fn()); } catch (err) { rejectFn(err); }
+      });
+      return promise;
+    };
+
+    const transmitAndAwait = (packet, createWaiter) => enqueueCommand(async () => {
+      const waiter = createWaiter();
+      try { await sendRawPacket(packet); } catch (err) { waiter.reject(err); throw err; }
+      return waiter.promise;
+    });
+
+    const sendBadgeCommand = (cls, id, payload = []) =>
+      transmitAndAwait(buildCommandPacket(cls, id, payload), () => waitPacketReply('ack', cls, id, 3000));
+
+    const sendStreamPacket = (id, payload, expectedCode) =>
+      transmitAndAwait(buildCommandPacket(PROTO.CLS_STREAM, id, payload), () =>
+        registerWaiter('stream', 15000, 'Timeout no envio', { expectedCode }));
+
+    const queryBadgeData = (cls, id, payload = []) => enqueueCommand(async () => {
+      const dataWaiter = waitPacketReply('data', cls, id, 5000);
+      const ackWaiter = cls === PROTO.CLS_STORAGE ? null : waitPacketReply('ack', cls, id, 3000);
+      try {
+        await sendRawPacket(buildCommandPacket(cls, id, payload));
+        if (ackWaiter) await Promise.race([ackWaiter.promise, dataWaiter.promise]);
+        return await dataWaiter.promise;
+      } finally { ackWaiter?.clear(); dataWaiter.clear(); }
+    });
+
+    const handleRxNotification = async (event) => {
+      const view = event.target.value;
+      if (!view || view.byteLength < 8) return;
+      const pkt = new Uint8Array(view.buffer, view.byteOffset, view.byteLength);
+      if (pkt[0] === PROTO.HEAD_ACK) {
+        const waiter = ble.pending.get(`ack_${pkt[3]}_${pkt[4]}`);
+        if (waiter) pkt[7] === 0x01 ? waiter.resolve() : waiter.reject(new Error(`Erro ACK: ${pkt[7]}`));
+        return;
+      }
+      if (pkt[0] !== PROTO.HEAD_CMD) return;
+      const bodyLen = readU16be(pkt, 1);
+      const payloadLen = readU16be(pkt, 6);
+      if (bodyLen !== payloadLen + 5 || pkt.length < 8 + payloadLen) return;
+      const cls = pkt[3], id = pkt[5], payload = pkt.subarray(8, 8 + payloadLen);
+
+      sendRawPacket(new Uint8Array([PROTO.HEAD_ACK, 0x00, 0x05, cls, id, ...u16be(bodyLen + 3), 0x01])).catch(() => {});
+      ble.pending.get(`data_${cls}_${id}`)?.resolve(payload);
+
+      if (cls === PROTO.CLS_STORAGE && id === 0x01 && payload.length >= 4) {
+        const streamWaiter = ble.pending.get('stream');
+        if (!streamWaiter) return;
+        const code = readU32be(payload, 0);
+        code === streamWaiter.expectedCode ? streamWaiter.resolve() : streamWaiter.reject(new Error(`Erro código: ${code}`));
+      }
+    };
+
+    async function connectDevice() {
+      try {
+        showToast('Buscando E-Badge...');
+        const selected = await navigator.bluetooth.requestDevice({
+          filters: [{ manufacturerData: [{ companyIdentifier: 0xaa01 }] }],
+          optionalServices: [BLE_UUID.SERVICE, BLE_UUID.BATTERY_SVC]
+        });
+
+        ble.device = selected;
+        ble.device.addEventListener('gattserverdisconnected', () => {
+          ble.txChar = null;
+          document.getElementById('btnDevicePill').textContent = 'DESCONECTADO';
+          document.getElementById('btnEnviar').disabled = true;
+          showToast('Broche desconectado');
+        });
+
+        const server = await ble.device.gatt.connect();
+        const service = await server.getPrimaryService(BLE_UUID.SERVICE);
+        ble.txChar = await service.getCharacteristic(BLE_UUID.TX);
+        ble.rxChar = await service.getCharacteristic(BLE_UUID.RX);
+        ble.rxChar.addEventListener('characteristicvaluechanged', handleRxNotification);
+        await ble.rxChar.startNotifications();
+        try { await (await service.getCharacteristic(BLE_UUID.AUX_RX)).startNotifications(); } catch {}
+
+        // Bateria
+        try {
+          const batSvc = await server.getPrimaryService(BLE_UUID.BATTERY_SVC);
+          const batChar = await batSvc.getCharacteristic(BLE_UUID.BATTERY_CHAR);
+          const batVal = await batChar.readValue();
+          const pct = batVal.getUint8(0);
+          document.getElementById('txtBateria').textContent = pct + '%';
+          const fillH = Math.max(2, Math.round((pct / 100) * 19));
+          document.getElementById('batFillRect').setAttribute('y', 25 - fillH);
+          document.getElementById('batFillRect').setAttribute('height', fillH);
+        } catch {}
+
+        // Hora
+        const now = new Date();
+        const packedTime = ((Math.max(0, now.getFullYear() - 2000) & 0x3F) << 26)
+          | (((now.getMonth() + 1) & 0x0F) << 22) | ((now.getDate() & 0x1F) << 17)
+          | ((now.getHours() & 0x1F) << 12) | ((now.getMinutes() & 0x3F) << 6) | (now.getSeconds() & 0x3F);
+        await sendBadgeCommand(PROTO.CLS_SYS, 0x01, u32be(packedTime));
+
+        // Resolução e Pacote
+        const specBytes = await queryBadgeData(PROTO.CLS_STORAGE, 0x02);
+        badge.width = readU16be(specBytes, 2);
+        badge.height = readU16be(specBytes, 4);
+        badge.maxChunk = readU16be(specBytes, 30);
+
+        // Memória Livre
+        const memBytes = await queryBadgeData(PROTO.CLS_STORAGE, 0x04);
+        updateStorageUI(readU32be(memBytes, 4));
+
+        document.getElementById('btnDevicePill').textContent = selected.name || 'BG02 CONECTADO';
+        if (editor.img) {
+          editor.baseScale = Math.max(badge.width / editor.img.width, badge.height / editor.img.height);
+          renderCanvas();
+        } else {
+          document.getElementById('txtTamanhoFoto').textContent = `Tela ${badge.width}×${badge.height}px pronta`;
+        }
+        showToast('Conectado com sucesso! ✦');
+      } catch (err) {
+        if (err.name !== 'NotFoundError') showToast('Erro: ' + err.message);
+      }
+    }
+
+    document.getElementById('btnDevicePill').addEventListener('click', connectDevice);
+    document.getElementById('btnWifi').addEventListener('click', connectDevice);
+
+    // --- ENVIAR FOTO ---
+    document.getElementById('btnEnviar').addEventListener('click', async () => {
+      if (!editor.blob || !ble.txChar) return;
+      const btn = document.getElementById('btnEnviar');
+      btn.disabled = true;
+
+      try {
+        const tokenPayload = await queryBadgeData(PROTO.CLS_STORAGE, 0x03);
+        const streamToken = readU32be(tokenPayload, 2);
+
+        const raw = new Uint8Array(await editor.blob.arrayBuffer());
+        const { maxChunk } = badge;
+        const totalLen = raw.length;
+        const chunks = [];
+
+        for (let pos = 0, idx = 1; pos < totalLen; idx++) {
+          const cap = idx === 1 ? maxChunk - 4 : maxChunk;
+          const len = Math.min(totalLen - pos, cap);
+          chunks.push(raw.subarray(pos, pos + len));
+          pos += len;
+        }
+
+        const startHeader = new Uint8Array([
+          ...u32be(streamToken), 0x02, 0x08, 0, 0, 0, ...u32be(totalLen + 4), 0, 0, 0, 0
+        ]);
+        await sendStreamPacket(0x02, startHeader, 1000);
+
+        let totalSum = 0;
+        const lenByteSum = sumBytes(u32be(totalLen));
+
+        for (let idx = 1; idx <= chunks.length; idx++) {
+          const slice = chunks[idx - 1];
+          const isFirst = idx === 1;
+          const headSize = isFirst ? 6 : 2;
+          const packet = new Uint8Array(headSize + slice.length + 4);
+
+          packet.set(u16be(idx), 0);
+          if (isFirst) packet.set(u32be(totalLen), 2);
+          packet.set(slice, headSize);
+
+          const sliceSum = sumBytes(slice);
+          totalSum = (totalSum + sliceSum) >>> 0;
+          const checksum = (isFirst ? sliceSum + lenByteSum + 1 : sliceSum + idx) >>> 0;
+          packet.set(u32be(checksum), headSize + slice.length);
+
+          btn.textContent = `Enviando ${Math.round((idx / chunks.length) * 100)}%...`;
+          await sendStreamPacket(0x01, packet, 1000 + idx);
+        }
+
+        await sendStreamPacket(0x03, u32be((totalSum + lenByteSum) >>> 0), 0x0002);
+
+        // Atualiza memória livre após envio
+        const memBytes = await queryBadgeData(PROTO.CLS_STORAGE, 0x04);
+        updateStorageUI(readU32be(memBytes, 4));
+
+        showToast('Enviado para o E-Badge! (ﾉ◕ヮ◕)ﾉ✧');
+      } catch (err) {
+        showToast('Erro no envio: ' + err.message);
+      } finally {
+        btn.textContent = 'Enviar (ﾉ◕ヮ◕)ﾉ';
+        btn.disabled = false;
+      }
+    });
+  </script>
+</body>
+</html>
