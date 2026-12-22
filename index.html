@@ -3,76 +3,391 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Teste Protocolo BG02</title>
+  <title>Meu E-Badge App</title>
   <style>
-    body { font-family: sans-serif; background: #121212; color: #fff; padding: 20px; text-align: center; }
-    button { background: #4CAF50; color: white; border: none; padding: 15px 25px; font-size: 16px; border-radius: 8px; margin: 5px; cursor: pointer; }
-    button:disabled { background: #555; }
-    #log { background: #1e1e1e; border: 1px solid #333; padding: 15px; border-radius: 8px; text-align: left; font-family: monospace; font-size: 13px; white-space: pre-wrap; min-height: 220px; margin-top: 15px; }
+    body {
+      font-family: sans-serif;
+      background: #121212;
+      color: #fff;
+      padding: 20px;
+      text-align: center;
+      max-width: 450px;
+      margin: auto;
+    }
+    .card {
+      background: #1e1e1e;
+      border: 1px solid #333;
+      border-radius: 12px;
+      padding: 15px;
+      margin-bottom: 15px;
+    }
+    button, label.btn {
+      display: inline-block;
+      background: #4CAF50;
+      color: white;
+      border: none;
+      padding: 14px 24px;
+      font-size: 16px;
+      font-weight: bold;
+      border-radius: 8px;
+      cursor: pointer;
+      margin: 5px;
+    }
+    button:disabled { background: #444; color: #888; cursor: not-allowed; }
+    input[type="file"] { display: none; }
+    #preview {
+      width: 200px;
+      height: 200px;
+      border-radius: 50%;
+      border: 3px solid #4CAF50;
+      background: #000;
+      margin: 15px auto;
+      display: block;
+      object-fit: cover;
+    }
+    #log {
+      background: #0a0a0a;
+      border: 1px solid #222;
+      padding: 10px;
+      border-radius: 8px;
+      text-align: left;
+      font-family: monospace;
+      font-size: 12px;
+      white-space: pre-wrap;
+      height: 140px;
+      overflow-y: auto;
+    }
   </style>
 </head>
 <body>
 
-  <h2>Passo 3: Teste de Comando</h2>
-  <button id="btnConectar">1. Conectar e Ouvir</button>
-  <button id="btnPing" disabled>2. Mandar "Oi" pro Broche</button>
-  <div id="log">Aguardando...</div>
+  <h2>Meu E-Badge Studio</h2>
+
+  <div class="card">
+    <button id="btnConectar">1. Conectar ao Broche</button>
+    <div id="infoBroche" style="margin-top: 10px; font-size: 14px; color: #aaa;">
+      Status: Desconectado
+    </div>
+  </div>
+
+  <div class="card">
+    <label for="inputFoto" class="btn" style="background: #2196F3;">2. Escolher Foto</label>
+    <input type="file" id="inputFoto" accept="image/*">
+    
+    <canvas id="preview" width="240" height="240"></canvas>
+    
+    <div id="infoFoto" style="font-size: 13px; color: #bbb; margin-bottom: 10px;">
+      Nenhuma foto selecionada
+    </div>
+
+    <button id="btnEnviar" disabled>3. Enviar pro Broche</button>
+  </div>
+
+  <div id="log">Pronto para iniciar...</div>
 
   <script>
-    const logDiv = document.getElementById('log');
-    const btnPing = document.getElementById('btnPing');
-    let canalWrite = null;
+    const BLE_UUID = {
+      SERVICE: '7e400001-b5a3-f393-e0a9-e50e24dcca9d',
+      TX: '7e400002-b5a3-f393-e0a9-e50e24dcca9d',
+      RX: '7e400003-b5a3-f393-e0a9-e50e24dcca9d',
+      AUX_RX: '7e400004-b5a3-f393-e0a9-e50e24dcca9d',
+      BATTERY_SVC: 'battery_service',
+      BATTERY_CHAR: 'battery_level'
+    };
 
-    function mostrarLog(texto) {
-      logDiv.textContent += '\n' + texto;
+    const PROTO = {
+      HEAD_CMD: 0xCD,
+      HEAD_ACK: 0xDC,
+      CLS_SYS: 0x12,
+      CLS_INFO: 0x1A,
+      CLS_STREAM: 0x1F,
+      CLS_STORAGE: 0x20
+    };
+
+    const BLE_MTU = 487;
+
+    let ble = {
+      device: null,
+      txChar: null,
+      rxChar: null,
+      txChain: Promise.resolve(),
+      cmdChain: Promise.resolve(),
+      pending: new Map()
+    };
+
+    let badgeSpec = { width: 240, height: 240, maxChunk: 240, bateria: '?' };
+    let blobFinal = null;
+
+    const u16be = (val) => [(val >>> 8) & 0xFF, val & 0xFF];
+    const u32be = (val) => [(val >>> 24) & 0xFF, (val >>> 16) & 0xFF, (val >>> 8) & 0xFF, val & 0xFF];
+    const readU16be = (buf, pos = 0) => (buf[pos] << 8) | buf[pos + 1];
+    const readU32be = (buf, pos = 0) => ((buf[pos] << 24) | (buf[pos + 1] << 16) | (buf[pos + 2] << 8) | buf[pos + 3]) >>> 0;
+    const sumBytes = (buf) => {
+      let sum = 0;
+      for (let i = 0; i < buf.length; i++) sum = (sum + buf[i]) >>> 0;
+      return sum;
+    };
+
+    function log(msg) {
+      const el = document.getElementById('log');
+      el.textContent += '\n' + msg;
+      el.scrollTop = el.scrollHeight;
     }
 
-    // Função auxiliar para mostrar os bytes recebidos em formato bonito (Hexadecimal)
-    function bytesParaHex(buffer) {
-      return Array.from(new Uint8Array(buffer))
-        .map(b => b.toString(16).padStart(2, '0').toUpperCase())
-        .join(' ');
-    }
+    const registerWaiter = (key, timeoutMs, errMsg, meta = {}) => {
+      ble.pending.get(key)?.reject(new Error('Cancelado'));
+      let resolveFn, rejectFn;
+      const promise = new Promise((res, rej) => { resolveFn = res; rejectFn = rej; });
+      const clear = () => { clearTimeout(timer); ble.pending.delete(key); };
+      const timer = setTimeout(() => { clear(); rejectFn(new Error(errMsg)); }, timeoutMs);
+      const entry = {
+        ...meta,
+        promise,
+        resolve: (val) => { clear(); resolveFn(val); },
+        reject: (err) => { clear(); rejectFn(err); },
+        clear
+      };
+      ble.pending.set(key, entry);
+      return entry;
+    };
 
-    document.getElementById('btnConectar').addEventListener('click', async () => {
-      logDiv.textContent = 'Buscando BG02...';
+    const waitPacketReply = (type, cls, id, timeoutMs) =>
+      registerWaiter(`${type}_${cls}_${id}`, timeoutMs, `Timeout (${type})`);
+
+    const buildCommandPacket = (cls, id, payload = []) => new Uint8Array([
+      PROTO.HEAD_CMD, ...u16be(5 + payload.length), cls, 0x01,
+      id, ...u16be(payload.length), ...payload
+    ]);
+
+    const sendRawPacket = (packet) => {
+      const writeChunks = async () => {
+        if (!ble.txChar) throw new Error('Desconectado');
+        for (let pos = 0; pos < packet.length; pos += BLE_MTU) {
+          await ble.txChar.writeValueWithoutResponse(packet.subarray(pos, pos + BLE_MTU));
+        }
+      };
+      const next = ble.txChain.catch(() => {}).then(writeChunks);
+      ble.txChain = next;
+      return next;
+    };
+
+    const enqueueCommand = (fn) => {
+      let resolveFn, rejectFn;
+      const promise = new Promise((res, rej) => { resolveFn = res; rejectFn = rej; });
+      ble.cmdChain = ble.cmdChain.catch(() => {}).then(async () => {
+        try { resolveFn(await fn()); } catch (err) { rejectFn(err); }
+      });
+      return promise;
+    };
+
+    const transmitAndAwait = (packet, createWaiter) => enqueueCommand(async () => {
+      const waiter = createWaiter();
+      try { await sendRawPacket(packet); } catch (err) { waiter.reject(err); throw err; }
+      return waiter.promise;
+    });
+
+    const sendBadgeCommand = (cls, id, payload = []) =>
+      transmitAndAwait(buildCommandPacket(cls, id, payload), () => waitPacketReply('ack', cls, id, 3000));
+
+    const sendStreamPacket = (id, payload, expectedCode) =>
+      transmitAndAwait(buildCommandPacket(PROTO.CLS_STREAM, id, payload), () =>
+        registerWaiter('stream', 15000, 'Timeout no envio', { expectedCode }));
+
+    const queryBadgeData = (cls, id, payload = []) => enqueueCommand(async () => {
+      const dataWaiter = waitPacketReply('data', cls, id, 5000);
+      const ackWaiter = cls === PROTO.CLS_STORAGE ? null : waitPacketReply('ack', cls, id, 3000);
       try {
-        const device = await navigator.bluetooth.requestDevice({
-          filters: [{ namePrefix: 'BG' }],
-          optionalServices: ['0000ae00-0000-1000-8000-00805f9b34fb']
-        });
-
-        const server = await device.gatt.connect();
-        const service = await server.getPrimaryService('0000ae00-0000-1000-8000-00805f9b34fb');
-        
-        // Pega os dois canais que você descobriu
-        canalWrite = await service.getCharacteristic('0000ae01-0000-1000-8000-00805f9b34fb');
-        const canalNotify = await service.getCharacteristic('0000ae02-0000-1000-8000-00805f9b34fb');
-
-        // Liga o "ouvido" para escutar as respostas do broche
-        await canalNotify.startNotifications();
-        canalNotify.addEventListener('characteristicvaluechanged', (event) => {
-          const respostaHex = bytesParaHex(event.target.value.buffer);
-          mostrarLog('📩 BROCHE RESPONDEU: ' + respostaHex);
-        });
-
-        mostrarLog('✅ Conectado e ouvindo o canal ae02!');
-        btnPing.disabled = false;
-
-      } catch (erro) {
-        mostrarLog('❌ Erro: ' + erro.message);
+        await sendRawPacket(buildCommandPacket(cls, id, payload));
+        if (ackWaiter) await Promise.race([ackWaiter.promise, dataWaiter.promise]);
+        return await dataWaiter.promise;
+      } finally {
+        ackWaiter?.clear();
+        dataWaiter.clear();
       }
     });
 
-    btnPing.addEventListener('click', async () => {
-      if (!canalWrite) return;
+    const handleRxNotification = async (event) => {
+      const view = event.target.value;
+      if (!view || view.byteLength < 8) return;
+      const pkt = new Uint8Array(view.buffer, view.byteOffset, view.byteLength);
+
+      if (pkt[0] === PROTO.HEAD_ACK) {
+        const waiter = ble.pending.get(`ack_${pkt[3]}_${pkt[4]}`);
+        if (waiter) pkt[7] === 0x01 ? waiter.resolve() : waiter.reject(new Error(`Erro ACK: ${pkt[7]}`));
+        return;
+      }
+      if (pkt[0] !== PROTO.HEAD_CMD) return;
+
+      const bodyLen = readU16be(pkt, 1);
+      const payloadLen = readU16be(pkt, 6);
+      if (bodyLen !== payloadLen + 5 || pkt.length < 8 + payloadLen) return;
+
+      const cls = pkt[3];
+      const id = pkt[5];
+      const payload = pkt.subarray(8, 8 + payloadLen);
+
+      sendRawPacket(new Uint8Array([PROTO.HEAD_ACK, 0x00, 0x05, cls, id, ...u16be(bodyLen + 3), 0x01])).catch(() => {});
+      ble.pending.get(`data_${cls}_${id}`)?.resolve(payload);
+
+      if (cls === PROTO.CLS_STORAGE && id === 0x01 && payload.length >= 4) {
+        const streamWaiter = ble.pending.get('stream');
+        if (!streamWaiter) return;
+        const code = readU32be(payload, 0);
+        if (code === streamWaiter.expectedCode) {
+          streamWaiter.resolve();
+        } else {
+          streamWaiter.reject(new Error(`Erro do broche código: ${code}`));
+        }
+      }
+    };
+
+    document.getElementById('btnConectar').addEventListener('click', async () => {
       try {
-        // Pacote padrão JieLi RCSP (pedindo informações do aparelho)
-        const pacoteOi = new Uint8Array([0xFE, 0xDC, 0xBA, 0xC0, 0x07, 0x00, 0x05, 0x01, 0xFF, 0xFF, 0xFF, 0xFF, 0xEF]);
-        mostrarLog('📤 Enviando pacote: ' + bytesParaHex(pacoteOi));
-        await canalWrite.writeValueWithoutResponse(pacoteOi);
-      } catch (erro) {
-        mostrarLog('❌ Erro ao enviar: ' + erro.message);
+        log('Buscando broche...');
+        const selected = await navigator.bluetooth.requestDevice({
+          filters: [{ manufacturerData: [{ companyIdentifier: 0xaa01 }] }],
+          optionalServices: [BLE_UUID.SERVICE, BLE_UUID.BATTERY_SVC]
+        });
+
+        ble.device = selected;
+        const server = await ble.device.gatt.connect();
+        const service = await server.getPrimaryService(BLE_UUID.SERVICE);
+
+        ble.txChar = await service.getCharacteristic(BLE_UUID.TX);
+        ble.rxChar = await service.getCharacteristic(BLE_UUID.RX);
+        ble.rxChar.addEventListener('characteristicvaluechanged', handleRxNotification);
+        await ble.rxChar.startNotifications();
+
+        try { await (await service.getCharacteristic(BLE_UUID.AUX_RX)).startNotifications(); } catch {}
+
+        try {
+          const batSvc = await server.getPrimaryService(BLE_UUID.BATTERY_SVC);
+          const batChar = await batSvc.getCharacteristic(BLE_UUID.BATTERY_CHAR);
+          const batVal = await batChar.readValue();
+          badgeSpec.bateria = batVal.getUint8(0) + '%';
+        } catch {}
+
+        const now = new Date();
+        const packedTime = ((Math.max(0, now.getFullYear() - 2000) & 0x3F) << 26)
+          | (((now.getMonth() + 1) & 0x0F) << 22) | ((now.getDate() & 0x1F) << 17)
+          | ((now.getHours() & 0x1F) << 12) | ((now.getMinutes() & 0x3F) << 6) | (now.getSeconds() & 0x3F);
+        await sendBadgeCommand(PROTO.CLS_SYS, 0x01, u32be(packedTime));
+
+        const specBytes = await queryBadgeData(PROTO.CLS_STORAGE, 0x02);
+        badgeSpec.width = readU16be(specBytes, 2);
+        badgeSpec.height = readU16be(specBytes, 4);
+        badgeSpec.maxChunk = readU16be(specBytes, 30);
+
+        const memBytes = await queryBadgeData(PROTO.CLS_STORAGE, 0x04);
+        const livreKB = (readU32be(memBytes, 4) / 1024).toFixed(0);
+
+        const canvas = document.getElementById('preview');
+        canvas.width = badgeSpec.width;
+        canvas.height = badgeSpec.height;
+
+        document.getElementById('infoBroche').innerHTML =
+          `✅ <b>Conectado!</b> | Bateria: <b>${badgeSpec.bateria}</b><br>` +
+          `Tela: <b>${badgeSpec.width}x${badgeSpec.height}</b> | Livre: <b>${livreKB} KB</b>`;
+
+        log(`Conectado! Tela ${badgeSpec.width}x${badgeSpec.height}, Livre: ${livreKB} KB`);
+        if (blobFinal) document.getElementById('btnEnviar').disabled = false;
+
+      } catch (err) {
+        log('❌ Erro: ' + err.message);
+      }
+    });
+
+    document.getElementById('inputFoto').addEventListener('change', (e) => {
+      const file = e.target.files[0];
+      if (!file) return;
+
+      const img = new Image();
+      img.onload = () => {
+        const canvas = document.getElementById('preview');
+        const ctx = canvas.getContext('2d');
+        const w = canvas.width;
+        const h = canvas.height;
+
+        ctx.fillStyle = 'black';
+        ctx.fillRect(0, 0, w, h);
+
+        ctx.save();
+        ctx.beginPath();
+        ctx.ellipse(w / 2, h / 2, (w + 16) / 2, (h + 16) / 2, 0, 0, Math.PI * 2);
+        ctx.clip();
+
+        const scale = Math.max(w / img.width, h / img.height);
+        const dw = img.width * scale;
+        const dh = img.height * scale;
+        ctx.drawImage(img, (w - dw) / 2, (h - dh) / 2, dw, dh);
+        ctx.restore();
+
+        canvas.toBlob((blob) => {
+          blobFinal = blob;
+          const kb = (blob.size / 1024).toFixed(1);
+          document.getElementById('infoFoto').textContent = `Pronta: ${w}x${h}px (${kb} KB)`;
+          log(`Imagem preparada: ${kb} KB`);
+          if (ble.txChar) document.getElementById('btnEnviar').disabled = false;
+        }, 'image/jpeg', 0.85);
+      };
+      img.src = URL.createObjectURL(file);
+    });
+
+    document.getElementById('btnEnviar').addEventListener('click', async () => {
+      if (!blobFinal || !ble.txChar) return;
+      const btn = document.getElementById('btnEnviar');
+      btn.disabled = true;
+
+      try {
+        log('Iniciando transferência...');
+        const tokenPayload = await queryBadgeData(PROTO.CLS_STORAGE, 0x03);
+        const streamToken = readU32be(tokenPayload, 2);
+
+        const raw = new Uint8Array(await blobFinal.arrayBuffer());
+        const { maxChunk } = badgeSpec;
+        const totalLen = raw.length;
+        const chunks = [];
+
+        for (let pos = 0, idx = 1; pos < totalLen; idx++) {
+          const cap = idx === 1 ? maxChunk - 4 : maxChunk;
+          const len = Math.min(totalLen - pos, cap);
+          chunks.push(raw.subarray(pos, pos + len));
+          pos += len;
+        }
+
+        const startHeader = new Uint8Array([
+          ...u32be(streamToken), 0x02, 0x08, 0, 0, 0, ...u32be(totalLen + 4), 0, 0, 0, 0
+        ]);
+        await sendStreamPacket(0x02, startHeader, 1000);
+
+        let totalSum = 0;
+        const lenByteSum = sumBytes(u32be(totalLen));
+
+        for (let idx = 1; idx <= chunks.length; idx++) {
+          const slice = chunks[idx - 1];
+          const isFirst = idx === 1;
+          const headSize = isFirst ? 6 : 2;
+          const packet = new Uint8Array(headSize + slice.length + 4);
+
+          packet.set(u16be(idx), 0);
+          if (isFirst) packet.set(u32be(totalLen), 2);
+          packet.set(slice, headSize);
+
+          const sliceSum = sumBytes(slice);
+          totalSum = (totalSum + sliceSum) >>> 0;
+          const checksum = (isFirst ? sliceSum + lenByteSum + 1 : sliceSum + idx) >>> 0;
+          packet.set(u32be(checksum), headSize + slice.length);
+
+          await sendStreamPacket(0x01, packet, 1000 + idx);
+          log(`Enviando pacote ${idx}/${chunks.length}...`);
+        }
+
+        await sendStreamPacket(0x03, u32be((totalSum + lenByteSum) >>> 0), 0x0002);
+        log('🎉 SUCESSO! Foto enviada para o broche!');
+      } catch (err) {
+        log('❌ Falha no envio: ' + err.message);
+      } finally {
+        btn.disabled = false;
       }
     });
   </script>
